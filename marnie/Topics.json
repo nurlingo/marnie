@@ -1,67 +1,26 @@
 [
-    {
-        "id": "family",
-        "en": "Family",
-        "ru": "Семья"
-    },
-    {
-        "id": "clothes",
-        "en": "Clothes",
-        "ru": "Одежда"
-    },
-    {
-        "id": "shoes",
-        "en": "Shoes",
-        "ru": "Обувь"
-    },
-    {
-        "id": "bathroom",
-        "en": "Bathroom",
-        "ru": "Гигиена"
-    },
-    {
-        "id": "body",
-        "en": "Body parts",
-        "ru": "Части тела"
-    },
-    {
-        "id": "domestic",
-        "en": "Animals",
-        "ru": "Животные"
-    },
-    {
-        "id": "wild",
-        "en": "Wild animals",
-        "ru": "Дикие животные"
-    },
-    {
-        "id": "exotic",
-        "en": "Exotic animals",
-        "ru": "Экзотические животные"
-    },
-    {
-        "id": "bird",
-        "en": "Birds",
-        "ru": "Птицы"
-    },
-    {
-        "id": "sea",
-        "en": "Sea animals",
-        "ru": "Морские животные"
-    },
-    {
-        "id": "insect",
-        "en": "Insects",
-        "ru": "Насекомые"
-    },
-    {
-        "id": "fruit",
-        "en": "Fruit",
-        "ru": "Фрукты"
-    },
-    {
-        "id": "vegetable",
-        "en": "Vegetables",
-        "ru": "Овощи"
-    }
+    { "id": "family", "en": "Family", "ru": "Семья" },
+    { "id": "clothes", "en": "Clothes", "ru": "Одежда" },
+    { "id": "shoes", "en": "Shoes", "ru": "Обувь" },
+    { "id": "bathroom", "en": "Bathroom", "ru": "Гигиена" },
+    { "id": "body", "en": "Body parts", "ru": "Части тела" },
+    { "id": "domestic", "en": "Animals", "ru": "Животные" },
+    { "id": "wild", "en": "Wild animals", "ru": "Дикие животные" },
+    { "id": "exotic", "en": "Exotic animals", "ru": "Экзотические животные" },
+    { "id": "bird", "en": "Birds", "ru": "Птицы" },
+    { "id": "sea", "en": "Sea animals", "ru": "Морские животные" },
+    { "id": "insect", "en": "Insects", "ru": "Насекомые" },
+    { "id": "fruit", "en": "Fruit", "ru": "Фрукты" },
+    { "id": "vegetable", "en": "Vegetables", "ru": "Овощи" },
+    { "id": "colors", "en": "Colors", "ru": "Цвета" },
+    { "id": "numbers", "en": "Numbers", "ru": "Числа" },
+    { "id": "weather", "en": "Weather", "ru": "Погода" },
+    { "id": "school", "en": "School", "ru": "Школа" },
+    { "id": "kitchen", "en": "Kitchen", "ru": "Кухня" },
+    { "id": "drinks", "en": "Drinks", "ru": "Напитки" },
+    { "id": "furniture", "en": "Furniture", "ru": "Мебель" },
+    { "id": "transport", "en": "Transport", "ru": "Транспорт" },
+    { "id": "actions", "en": "Basic actions", "ru": "Действия" },
+    { "id": "feelings", "en": "Feelings", "ru": "Чувства" },
+    { "id": "nuts_seeds", "en": "Nuts & seeds", "ru": "Орехи и семена" }
 ]
