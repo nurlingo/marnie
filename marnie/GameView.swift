@@ -1,127 +1,149 @@
-//
-//  GameView.swift
-//  marnie
-//
-//  Created by Daniya on 22/05/2022.
-//
-
 import SwiftUI
 import AVFoundation
+import Combine
 
 struct GameView: View {
-    
+
     @StateObject var vm: GameViewModel
     @FocusState private var isFocused: Bool
-    @State private var playerInput: String = ""
-    
+
     var body: some View {
-        
         VStack {
             Text(vm.emoji)
-                .font(Font.system(size: 110))
+                .font(.system(size: 110))
                 .padding()
+
             Text(vm.phrase)
-                .font(Font.largeTitle)
+                .font(.largeTitle)
                 .fontWeight(.bold)
                 .padding()
-                .onChange(of: vm.phrase) { _ in
-                    self.playerInput = ""
-                }
-            TextField("", text: $playerInput)
+
+            TextField("", text: $vm.textFieldText)
                 .multilineTextAlignment(.center)
-                .font(Font.largeTitle)
-                .textCase(.lowercase)
-                .autocapitalization(.none)
-                .focused($isFocused)
+                .font(.largeTitle)
+                .textInputAutocapitalization(.never) // .textCase doesn't affect TextField input
                 .disableAutocorrection(true)
-                .onChange(of: playerInput) { [playerInput] newValue in
-                    vm.playerInputDidChange(from: playerInput, to: newValue)
-                    self.playerInput = vm.playerInput
-                }
+                .focused($isFocused)
+
             Spacer()
-        }.onAppear {
+        }
+        .onAppear {
             vm.startNewGame()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
-                self.isFocused = true
+                isFocused = true
             }
         }
     }
 }
 
-class GameViewModel: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
+@MainActor
+final class GameViewModel: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
 
+    // UI state
     @Published var emoji: String = ""
-    @Published var phrase: String = " "
-    @Published var imageUrls = [String]()
-    fileprivate var playerInput: String = ""
+    @Published var phrase: String = ""
+    @Published var textFieldText: String = ""  // bind TextField directly to this
+
+    // Services
     let vs: VocabularyService
     let ss: SpeechService
     let ps: PhraseService
-    
+
+    // Data
+    private var words: [String] = []
+    private var emojis: [String] = []
+
+    // Typing pipeline
+    private var typingCancellable: AnyCancellable?
+    private var lastAcceptedInput: String = "" // to rollback invalid chars quickly
+
     init(vs: VocabularyService, ss: SpeechService, ps: PhraseService) {
         self.vs = vs
         self.ss = ss
         self.ps = ps
+        super.init()
+        setupTypingPipeline()
     }
-    
-    private var words = [String]()
-    private var emojis = [String]()
-    
+
     func startNewGame() {
-        words = vs.words
-        emojis = vs.emojis
+        // If you want original order, use an index; if you want stack-style, reverse for popLast()
+        words = vs.words.reversed()
+        emojis = vs.emojis.reversed()
+
         ss.setDelegate(self)
-        ss.utterSlowly(ps.lessonStarted, addition: vs.topicTitle)
+        ss.flushAndSpeakSlowly(ps.lessonStarted, addition: vs.topicTitle) // clears queue then speaks
     }
-    
-    func goToNextPhrase() {
-        
-        if words.count > 0 {
-            self.phrase = words.removeLast()
-            
-            let emoji = emojis.removeLast()
-            self.emoji = emoji.isEmpty ? "?" : emoji
-            
-        } else {
-            ss.utterSlowly(ps.farewell)
+
+    // MARK: - Next phrase
+
+    private func goToNextPhrase() {
+        guard let next = words.popLast() else {
+            // Finished
+            ss.flushAndSpeakSlowly(ps.farewell)
             UserDefaults.standard.set(true, forKey: "\(vs.topic.id)_\(vs.language)")
-            DispatchQueue.main.asyncAfter(deadline: .now() + 10.0) {
-                fatalError()
-            }
+            // Don’t crash the app. If you need to exit, call a coordinator / callback.
+            return
         }
-        
-        
+
+        phrase = next
+        let e = emojis.popLast() ?? ""
+        emoji = e.isEmpty ? "?" : e
+
+        lastAcceptedInput = ""
+        textFieldText = ""
     }
-    
-    func playerInputDidChange(from oldValue: String, to newValue: String) {
-        if newValue.isEmpty {
-            playerInput = ""
-        } else if phrase.hasPrefix(newValue) {
-            
-            let diffInLength = newValue.count - oldValue.count
-            if diffInLength > 0 && diffInLength <= newValue.count {
-                ss.utter(String(newValue.suffix(diffInLength)))
-                playerInput = newValue
+
+    // MARK: - Typing handling (debounced)
+
+    private func setupTypingPipeline() {
+        typingCancellable = $textFieldText
+            .removeDuplicates()
+            .debounce(for: .milliseconds(120), scheduler: RunLoop.main)
+            .sink { [weak self] newValue in
+                guard let self = self else { return }
+                self.handleUserInput(newValue)
             }
-            
+    }
+
+    private func handleUserInput(_ newValue: String) {
+        let target = phrase.lowercased()
+        let typed  = newValue.lowercased()
+
+        // empty => just reset accepted input
+        if typed.isEmpty {
+            lastAcceptedInput = ""
+            return
+        }
+
+        if target.hasPrefix(typed) {
+            // Accept the new text
+            // Speak only the newly typed part (coalesced by debounce)
+            let delta = String(typed.dropFirst(lastAcceptedInput.count))
+            if !delta.isEmpty {
+                ss.flushAndSpeak(delta) // clears queued utterances before speaking
+            }
+            lastAcceptedInput = typed
+
+            // Completed the phrase
+            if typed == target {
+                ss.flushAndSpeakSlowly(phrase, addition: ps.encouragement)
+            }
         } else {
-            playerInput = oldValue
+            // Invalid char(s): roll back UI instantly
+            textFieldText = lastAcceptedInput
         }
-        
     }
-    
+
+    // MARK: - AVSpeechSynthesizerDelegate
+
     func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        // When a "slow" utterance finishes, move on
         if utterance.rate == 0.4 {
-            self.goToNextPhrase()
-        } else if phrase == playerInput {
-            playerInput = ""
-            ss.utterSlowly(
-                self.phrase,
-                addition: ps.encouragement
-            )
-            // pronounce the word
-            // go to next phrase
+            goToNextPhrase()
         }
     }
-    
+
+    deinit {
+        typingCancellable?.cancel()
+    }
 }
